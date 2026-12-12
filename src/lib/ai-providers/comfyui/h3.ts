@@ -118,7 +118,8 @@ function missingOptionError(option: ComfyUiProfileRequirementOption): Error {
     'VAELoader:vae_name',
     'LoraLoaderModelOnly:lora_name',
     'LoraLoaderBypassModelOnly:lora_name',
-    'MiniMaxH3LearnedLatentUpscaleT8Advanced:model_name',
+    'MiniMaxH3LoRACompatibilityLoaderT8Advanced:lora_name',
+    'MiniMaxH3PikaTwoPassSamplerEXPT8:upscaler_model',
   ]).has(`${option.classType}:${option.inputName}`)
   if (modelOption) {
     return new Error(`COMFYUI_MODEL_MISSING:${option.value}`)
@@ -239,7 +240,7 @@ function assertReferenceT8GraphContract(profile: H3DualStageRuntimeProfile): voi
   const audioNode = audioNodeId ? profile.workflow[audioNodeId] : undefined
   const audioVaeNode = profile.workflow[profile.audioVaeNodeId]
   const audioDecodeNode = profile.workflow[profile.audioDecodeNodeId]
-  const learnedUpscaleNode = profile.workflow[profile.learnedUpscaleNodeId]
+  const sampler = profile.workflow[profile.samplerNodeId]
   const finalUpscaleNode = profile.workflow[profile.finalUpscaleNodeId]
   const outputNode = profile.workflow[profile.outputNodeId]
   const conditioningNodes = profile.conditioningNodeIds.map((nodeId) => profile.workflow[nodeId])
@@ -252,32 +253,38 @@ function assertReferenceT8GraphContract(profile: H3DualStageRuntimeProfile): voi
   if (audioVaeNode?.class_type !== 'VAELoader' || audioVaeNode.inputs.vae_name !== H3_AUDIO_VAE_NAME) {
     throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:audio_vae')
   }
-  if (conditioningNodes.some((node) => node?.class_type !== 'MiniMaxH3AudioConditioningT8')) {
-    throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:conditioning')
-  }
+  const linked = (value: unknown, nodeId: string, output: number) =>
+    Array.isArray(value) && value.length === 2 && value[0] === nodeId && value[1] === output
   for (const node of conditioningNodes) {
-    const audioVae = node?.inputs.audio_vae
-    const prompt = node?.inputs.prompt
-    const referenceImage = node?.inputs['ref_images.ref_image_0']
-    const referenceAudio = node?.inputs['ref_audios.ref_audio_0']
-    if (!Array.isArray(audioVae) || audioVae[0] !== profile.audioVaeNodeId || audioVae[1] !== 0) {
+    if (
+      node?.class_type !== 'MiniMaxH3AudioConditioningT8'
+      || node.inputs.task_type !== 'Ref2VA'
+      || node.inputs.audio_mode !== 'native'
+    ) {
+      throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:conditioning')
+    }
+    if (!linked(node.inputs.audio_vae, profile.audioVaeNodeId, 0)) {
       throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:conditioning_audio_vae')
     }
-    if (!Array.isArray(prompt) || prompt[0] !== profile.promptNodeId || prompt[1] !== 0) {
+    if (!linked(node.inputs.prompt, profile.promptNodeId, 0)) {
       throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:conditioning_prompt')
     }
-    if (!Array.isArray(referenceImage) || referenceImage[0] !== imageNodeId || referenceImage[1] !== 0) {
+    if (!imageNodeId || !linked(node.inputs['ref_images.ref_image_0'], imageNodeId, 0)) {
       throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:ref_images')
     }
-    if (!Array.isArray(referenceAudio) || referenceAudio[0] !== audioNodeId || referenceAudio[1] !== 0) {
+    if (!audioNodeId || !linked(node.inputs['ref_audios.ref_audio_0'], audioNodeId, 0)) {
       throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:ref_audios')
     }
   }
+  const [low, high] = profile.conditioningNodeIds
   if (
     conditioningNodes[0]?.inputs.length !== conditioningNodes[1]?.inputs.length
-    || learnedUpscaleNode?.class_type !== 'MiniMaxH3LearnedLatentUpscaleT8Advanced'
-    || learnedUpscaleNode.inputs.size_mode !== 'target_megapixels'
-    || learnedUpscaleNode.inputs.aspect_policy !== 'preserve_source'
+    || sampler?.class_type !== 'MiniMaxH3PikaTwoPassSamplerEXPT8'
+    || !linked(sampler.inputs.positive_low, low, 0)
+    || !linked(sampler.inputs.av_latent_low, low, 1)
+    || !linked(sampler.inputs.positive_high, high, 0)
+    || !linked(sampler.inputs.av_latent_high, high, 1)
+    || !linked(audioDecodeNode?.inputs.av_latent, profile.samplerNodeId, 0)
   ) {
     throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:two_pass')
   }
@@ -286,12 +293,9 @@ function assertReferenceT8GraphContract(profile: H3DualStageRuntimeProfile): voi
     || finalUpscaleNode?.class_type !== 'ImageResizeKJv2'
     || finalUpscaleNode.inputs.upscale_method !== 'nvidia_rtx_vsr'
     || outputNode?.class_type !== 'VHS_VideoCombine'
-    || !Array.isArray(outputNode.inputs.images)
-    || outputNode.inputs.images[0] !== profile.finalUpscaleNodeId
-    || outputNode.inputs.images[1] !== 0
-    || !Array.isArray(outputNode.inputs.audio)
-    || outputNode.inputs.audio[0] !== profile.audioDecodeNodeId
-    || outputNode.inputs.audio[1] !== 1
+    || !linked(finalUpscaleNode.inputs.image, profile.audioDecodeNodeId, 0)
+    || !linked(outputNode.inputs.images, profile.finalUpscaleNodeId, 0)
+    || !linked(outputNode.inputs.audio, profile.audioDecodeNodeId, 1)
     || outputNode.inputs.format !== 'video/h264-mp4'
     || outputNode.inputs.pix_fmt !== 'yuv420p'
     || outputNode.inputs.crf !== 10

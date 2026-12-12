@@ -32,6 +32,38 @@ function roundToMultiple(value: number): number {
   return Math.max(32, Math.round(value / 32) * 32)
 }
 
+// Pika needs both conditioning canvases before sampling. Match T8's
+// learned_upscale_geometry(target_megapixels, preserve_source): decimal MP,
+// then the nearest aspect ratio on the four surrounding 32-pixel grid points.
+export function resolveH3ReferenceRefineDimensions(input: {
+  readonly source: { readonly width: number; readonly height: number }
+  readonly megapixels: number
+}): { readonly width: number; readonly height: number } {
+  const { source, megapixels } = input
+  if (![source.width, source.height].every((value) => Number.isSafeInteger(value) && value > 0 && value % 32 === 0)) {
+    throw new Error('H3_REFERENCE_SOURCE_DIMENSIONS_INVALID')
+  }
+  if (!Number.isFinite(megapixels) || megapixels <= 0) {
+    throw new Error(`H3_MEGAPIXELS_INVALID:${String(megapixels)}`)
+  }
+  const aspect = source.width / source.height
+  const idealWidth = Math.sqrt(megapixels * 1_000_000 * aspect)
+  const idealHeight = idealWidth / aspect
+  const adjacent = (value: number) => [Math.floor(value / 32) * 32, Math.ceil(value / 32) * 32]
+  const candidates = adjacent(idealWidth).flatMap((width) =>
+    adjacent(idealHeight).map((height) => ({
+      width, height,
+      aspectError: Math.abs(Math.log((width / height) / aspect)),
+      sizeError: Math.hypot(width / idealWidth - 1, height / idealHeight - 1),
+    })),
+  )
+  const best = candidates.sort((a, b) => a.aspectError - b.aspectError || a.sizeError - b.sizeError)[0]
+  if (!best || !Number.isFinite(best.sizeError) || best.width < source.width || best.height < source.height) {
+    throw new Error('H3_REFERENCE_REFINE_DIMENSIONS_INVALID')
+  }
+  return { width: best.width, height: best.height }
+}
+
 export function resolveH3ReferenceDimensions(input: {
   readonly aspectRatio: H3AspectRatio
   readonly megapixels: number

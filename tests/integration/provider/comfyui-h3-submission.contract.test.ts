@@ -37,11 +37,16 @@ vi.mock('@/lib/media/outbound-owned-media', async (importOriginal) => {
         }
       }
       if (input.startsWith('https://media.example.com/reference-') && input.endsWith('.png')) {
+        const fileName = new URL(input).pathname.slice(1)
+        const bytes = Buffer.concat([
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          Buffer.from(fileName),
+        ])
         return {
-          bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          bytes,
           storageKey: `tests/h3/${input.split('/').at(-1) ?? 'reference.png'}`,
           contentType: 'image/png',
-          sizeBytes: 8,
+          sizeBytes: bytes.length,
           durationMs: null,
         }
       }
@@ -219,14 +224,13 @@ function objectInfo(className: string): Record<string, unknown> {
     required.strength_model = ['FLOAT', { min: -10, max: 10 }]
     output = ['MODEL']
   }
-  if (className === 'LoraLoaderBypassModelOnly') {
+  if (className === 'MiniMaxH3LoRACompatibilityLoaderT8Advanced') {
     required.model = ['MODEL']
-    required.lora_name = [[
-      'h3\\minimax_h3_fl2v_turbo_4step_v1.2_768p_comfyui_bf16.safetensors',
-      'h3\\minimax_h3_turbo_v4_step600_ema_DasiwaREF2VAHybridV1_0_curveproj1025_compat_v001.safetensors',
-    ]]
-    required.strength_model = ['FLOAT', { min: -10, max: 10 }]
-    output = ['MODEL']
+    required.lora_name = ['COMBO', { options: ['h3\\pika_h3_flex_ref2va_v1_bf16.safetensors'] }]
+    required.strength_model = ['FLOAT']
+    optional.file_alpha_policy = ['COMBO', { options: ['legacy_tensor_only'] }]
+    optional.prefix_policy = ['COMBO', { options: ['legacy'] }]
+    output = ['MODEL', 'STRING']
   }
   if (className === 'VAELoader') {
     required.vae_name = [[
@@ -235,20 +239,6 @@ function objectInfo(className: string): Record<string, unknown> {
       'h3\\minimax_h3_audio_vae_fp32.safetensors',
     ]]
     output = ['VAE']
-  }
-  if (className === 'MiniMaxH3LearnedLatentUpscaleT8Advanced') {
-    required.model_name = [['minimax_h3_latent_upscaler_3d_fp16.safetensors']]
-    required.av_latent = ['LATENT']
-    required.size_mode = [['target_megapixels', 'scale_by', 'target_dimensions']]
-    required.scale_by = ['FLOAT']
-    required.target_megapixels = ['FLOAT', { min: 0.01, max: 8, step: 0.01 }]
-    required.target_width = ['INT', { min: 32, max: 4096, step: 32 }]
-    required.target_height = ['INT', { min: 32, max: 4096, step: 32 }]
-    required.aspect_policy = [['preserve_source', 'stretch']]
-    required.max_anisotropy = ['FLOAT']
-    required.precision = [['fp16', 'bf16']]
-    required.release_policy = [['offload_after', 'keep_loaded']]
-    output = ['LATENT', 'INT', 'INT', 'STRING']
   }
   if (className === 'MiniMaxH3AVDecodeT8') {
     required.av_latent = ['LATENT']
@@ -346,23 +336,6 @@ function objectInfo(className: string): Record<string, unknown> {
     optional.allow_above_reference_area = ['BOOLEAN']
     output = ['CONDITIONING', 'LATENT', 'AUDIO', 'STRING', 'STRING', 'STRING']
   }
-  if (className === 'MiniMaxH3DualClockSamplerT8') {
-    required.model = ['MODEL']
-    required.av_latent = ['LATENT']
-    required.steps = ['INT', { min: 1, max: 100 }]
-    required.shift_video = ['FLOAT']
-    required.shift_audio = ['FLOAT']
-    optional.sampler_name = [['dual_clock_euler']]
-    optional.scheduler = [['native_flow']]
-    output = ['MODEL', 'SAMPLER', 'SIGMAS']
-  }
-  if (className === 'MiniMaxH3LearnedTwoPassParityPlanT8Advanced') {
-    required.model = ['MODEL']
-    required.base_steps = ['INT', { min: 1, max: 20 }]
-    required.coarse_steps = ['INT', { min: 1, max: 20 }]
-    required.refine_steps = ['INT', { min: 1, max: 20 }]
-    output = ['SIGMAS', 'SIGMAS', 'STRING']
-  }
   if (className === 'BasicGuider') {
     required.model = ['MODEL']
     required.conditioning = ['CONDITIONING']
@@ -380,59 +353,28 @@ function objectInfo(className: string): Record<string, unknown> {
     required.latent_image = ['LATENT']
     output = ['LATENT', 'LATENT']
   }
-  if (className === 'MiniMaxH3TwoPassLatentReconcileT8Advanced') {
-    required.learned_latent = ['LATENT']
-    required.highres_template = ['LATENT']
-    required.positive = ['CONDITIONING']
-    required.audio_policy = [['auto']]
-    optional.second_pass_audio_source = [['legacy_policy']]
-    optional.second_pass_audio_strength = ['FLOAT', { min: 0, max: 1 }]
-    output = ['LATENT', 'CONDITIONING', 'STRING']
-  }
-  if (className === 'MiniMaxH3TwoPassDetailMixerT8Advanced') {
+  if (className === 'MiniMaxH3PikaTwoPassSamplerEXPT8') {
     required.model = ['MODEL']
-    required.av_latent = ['LATENT']
-    required.refine_sigmas = ['SIGMAS']
-    required.shift_video = ['FLOAT']
-    required.shift_audio = ['FLOAT']
-    required.enable_tail = ['BOOLEAN']
-    required.extra_tail_steps = ['INT']
-    required.tail_spacing = [['video_sigma_linear']]
-    required.enable_model_time_bias = ['BOOLEAN']
-    required.bias = ['FLOAT']
-    required.bias_start_progress = ['FLOAT']
-    required.bias_end_progress = ['FLOAT']
-    required.bias_domain = [['video_sigma']]
-    required.enable_stg = ['BOOLEAN']
-    required.stg_scale = ['FLOAT']
-    required.stg_double_blocks = ['STRING']
-    required.stg_start_progress = ['FLOAT']
-    required.stg_end_progress = ['FLOAT']
-    required.enable_restart = ['BOOLEAN']
-    required.restart_video_sigma = ['FLOAT']
-    required.restart_steps = ['INT']
-    required.restart_seed = ['INT', { min: 0, max: 9_007_199_254_740_991 }]
-    output = ['MODEL', 'SAMPLER', 'SIGMAS', 'INT', 'INT', 'STRING']
+    required.positive_low = ['CONDITIONING']
+    required.av_latent_low = ['LATENT']
+    required.positive_high = ['CONDITIONING']
+    required.av_latent_high = ['LATENT']
+    required.upscaler_model = ['COMBO', { options: ['minimax_h3_latent_upscaler_3d_fp16.safetensors'] }]
+    required.seed = ['INT', { min: 0 }]
+    required.low_evaluations = ['INT', { min: 1, max: 5 }]
+    required.precision = ['COMBO', { options: ['fp16'] }]
+    output = ['LATENT', 'LATENT', 'STRING']
   }
-  if (className === 'SolAttnMiniMax') {
+  if (className === 'MiniMaxH3LowVRAMAttentionT8Advanced') {
     required.model = ['MODEL']
-    required.tau = ['FLOAT']
-    required.start_percent = ['FLOAT']
-    required.end_percent = ['FLOAT']
-    required.min_tokens = ['INT']
-    required.sink_conditioning = [['exact_kv_and_rows']]
-    required.morton = ['BOOLEAN']
-    required.morton_curve = [['2d_frame']]
-    required.centroid_tail = ['BOOLEAN']
-    required.routed_cap_percent = ['FLOAT']
-    required.reuse_qkv_memory = ['BOOLEAN']
-    required.verbose = ['BOOLEAN']
-    required.dense_blocks = ['STRING']
-    output = ['MODEL']
+    required.head_chunks = ['INT', { min: 1, max: 56 }]
+    output = ['MODEL', 'STRING']
   }
-  if (className === 'MiniMaxH3MemoryEfficientSageAttentionPatch') {
+  if (className === 'MiniMaxH3ChunkFeedForwardT8Advanced') {
     required.model = ['MODEL']
-    output = ['MODEL']
+    required.chunks = ['INT', { min: 1, max: 64 }]
+    required.seq_threshold = ['INT', { min: 256, max: 262144, step: 256 }]
+    output = ['MODEL', 'STRING']
   }
   if (className === 'CR Prompt Text') {
     required.prompt = ['STRING']
@@ -706,14 +648,14 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
   it('revalidates every request graph value when the runtime schema cache is warm', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const constrained = objectInfo('RandomNoise')
+    const constrained = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
     const required = (
-      constrained.RandomNoise as { input: { required: Record<string, unknown[]> } }
+      constrained.MiniMaxH3PikaTwoPassSamplerEXPT8 as { input: { required: Record<string, unknown[]> } }
     ).input.required
-    required.noise_seed = ['INT', { min: 0, max: 240_000_000_000_000 }]
+    required.seed = ['INT', { min: 0, max: 240_000_000_000_000 }]
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/RandomNoise',
+      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
       mode: 'success',
       submitResponse: { status: 200, body: constrained },
     })
@@ -731,10 +673,10 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
       logicalInvocationIdentity: 'test:h3:cache-b',
     })).rejects.toMatchObject({
       message: expect.stringContaining(
-        'COMFYUI_NODE_INPUT_VALUE_INCOMPATIBLE:RandomNoise:noise_seed:258769570543282',
+        'COMFYUI_NODE_INPUT_VALUE_INCOMPATIBLE:MiniMaxH3PikaTwoPassSamplerEXPT8:seed:258769570543282',
       ),
     })
-    expect(server!.getRequests('GET', '/object_info/RandomNoise')).toHaveLength(1)
+    expect(server!.getRequests('GET', '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8')).toHaveLength(1)
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(1)
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(1)
   })
@@ -775,13 +717,16 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     await executeComfyUiH3VideoGeneration(stableInput)
     await executeComfyUiH3VideoGeneration(stableInput)
 
-    const seeds = server!.getRequests('POST', '/prompt').map((request) => (
-      JSON.parse(request.bodyText).prompt['11'].inputs.noise_seed
-    ))
+    const seeds = server!.getRequests('POST', '/prompt').map((request) => {
+      const body = JSON.parse(request.bodyText) as {
+        prompt: Record<string, { inputs: { seed?: unknown } }>
+      }
+      return body.prompt[H3_DUAL_STAGE_RUNTIME_PROFILE.samplerNodeId]?.inputs.seed
+    })
     expect(seeds).toEqual([150520457746125, 150520457746125])
   })
 
-  it('uploads ordered reference images and submits the 15-second T8 MP plan once', async () => {
+  it('uploads ordered reference images and submits one graph for the 15-second clip', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
     server!.defineScenario({
@@ -816,7 +761,10 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
         ],
       },
     })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(2)
+    const uploads = server!.getRequests('POST', '/upload/image')
+    expect(uploads).toHaveLength(2)
+    expect(uploads[0]!.bodyText).toContain('reference-1.png')
+    expect(uploads[1]!.bodyText).toContain('reference-2.png')
     const request = server!.getRequests('POST', '/prompt')[0]
     const body = JSON.parse(request!.bodyText) as { prompt: Record<string, { inputs?: Record<string, unknown> }> }
     expect(body.prompt['6']?.inputs?.image).toBe(`waoowaoo/${PROMPT_ID}/reference-image-00.png`)
@@ -828,8 +776,6 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
       expect(body.prompt[conditioningId]?.inputs?.['ref_images.ref_image_1']).toEqual(['60', 0])
       expect(body.prompt[conditioningId]?.inputs?.length).toBe(362)
     }
-    expect(body.prompt['7']?.inputs).toMatchObject({ width: 448, height: 1088 })
-    expect(body.prompt['13']?.inputs).toMatchObject({ target_megapixels: 0.67 })
     expect(body.prompt['55']?.inputs).toMatchObject({ width: 960, height: 2208 })
     expect(body.prompt['168']?.inputs).toMatchObject({
       format: 'video/h264-mp4', pix_fmt: 'yuv420p', crf: 10, frame_rate: 24,
@@ -987,30 +933,6 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects an unavailable T8 scheduler before uploading reference images', async () => {
-    vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
-    defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3DualClockSamplerT8')
-    const optional = (
-      incompatible.MiniMaxH3DualClockSamplerT8 as { input: { optional: Record<string, unknown> } }
-    ).input.optional
-    optional.scheduler = [['another_scheduler']]
-    server!.defineScenario({
-      method: 'GET',
-      path: '/object_info/MiniMaxH3DualClockSamplerT8',
-      mode: 'success',
-      submitResponse: { status: 200, body: incompatible },
-    })
-
-    await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'COMFYUI_OPTION_MISSING:MiniMaxH3DualClockSamplerT8:scheduler:native_flow',
-      ),
-    })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
-    expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
-  })
-
   it('rejects an unavailable T8 conditioning audio mode before uploading reference images', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
@@ -1035,17 +957,17 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects an incompatible core graph input port before uploading reference images', async () => {
+  it('rejects an incompatible Pika sampler conditioning input before uploading reference images', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('BasicGuider')
+    const incompatible = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
     const required = (
-      incompatible.BasicGuider as { input: { required: Record<string, unknown> } }
+      incompatible.MiniMaxH3PikaTwoPassSamplerEXPT8 as { input: { required: Record<string, unknown> } }
     ).input.required
-    required.conditioning = ['MASK']
+    required.positive_low = ['MASK']
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/BasicGuider',
+      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
@@ -1059,47 +981,21 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects an incompatible connected output before uploading reference images', async () => {
+  it('rejects an incompatible Pika sampler output before uploading reference images', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('SamplerCustomAdvanced')
-    ;(incompatible.SamplerCustomAdvanced as { output: string[] }).output = ['IMAGE', 'IMAGE']
+    const incompatible = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
+    ;(incompatible.MiniMaxH3PikaTwoPassSamplerEXPT8 as { output: string[] }).output = ['IMAGE', 'LATENT', 'STRING']
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/SamplerCustomAdvanced',
+      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
 
     await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
       message: expect.stringContaining(
-        'COMFYUI_NODE_OUTPUT_INCOMPATIBLE:SamplerCustomAdvanced:1:LATENT',
-      ),
-    })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
-    expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
-  })
-
-  it('rejects an unavailable T8 detail-mixer bias domain before uploading reference images', async () => {
-    vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
-    defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3TwoPassDetailMixerT8Advanced')
-    const required = (
-      incompatible.MiniMaxH3TwoPassDetailMixerT8Advanced as {
-        input: { required: Record<string, unknown> }
-      }
-    ).input.required
-    required.bias_domain = [['legacy_sigma']]
-    server!.defineScenario({
-      method: 'GET',
-      path: '/object_info/MiniMaxH3TwoPassDetailMixerT8Advanced',
-      mode: 'success',
-      submitResponse: { status: 200, body: incompatible },
-    })
-
-    await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'COMFYUI_OPTION_MISSING:MiniMaxH3TwoPassDetailMixerT8Advanced:bias_domain:video_sigma',
+        'COMFYUI_NODE_OUTPUT_INCOMPATIBLE:MiniMaxH3PikaTwoPassSamplerEXPT8:0:LATENT',
       ),
     })
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
@@ -1211,55 +1107,6 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects a learned upscaler without integer dimension outputs before uploads', async () => {
-    vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
-    defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3LearnedLatentUpscaleT8Advanced')
-    ;(
-      incompatible.MiniMaxH3LearnedLatentUpscaleT8Advanced as { output: string[] }
-    ).output = ['LATENT', 'FLOAT', 'FLOAT', 'STRING']
-    server!.defineScenario({
-      method: 'GET',
-      path: '/object_info/MiniMaxH3LearnedLatentUpscaleT8Advanced',
-      mode: 'success',
-      submitResponse: { status: 200, body: incompatible },
-    })
-
-    await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'COMFYUI_NODE_OUTPUT_INCOMPATIBLE:MiniMaxH3LearnedLatentUpscaleT8Advanced:1:INT',
-      ),
-    })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
-    expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
-  })
-
-  it('rejects a parity-plan range that cannot express the frozen 4+5 split before uploads', async () => {
-    vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
-    defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3LearnedTwoPassParityPlanT8Advanced')
-    const required = (
-      incompatible.MiniMaxH3LearnedTwoPassParityPlanT8Advanced as {
-        input: { required: Record<string, unknown> }
-      }
-    ).input.required
-    required.coarse_steps = ['INT', { min: 1, max: 3 }]
-    server!.defineScenario({
-      method: 'GET',
-      path: '/object_info/MiniMaxH3LearnedTwoPassParityPlanT8Advanced',
-      mode: 'success',
-      submitResponse: { status: 200, body: incompatible },
-    })
-
-    await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'COMFYUI_NODE_INPUT_VALUE_INCOMPATIBLE:MiniMaxH3LearnedTwoPassParityPlanT8Advanced:coarse_steps:4',
-      ),
-    })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
-    expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
-  })
-
   it('rejects an image autogrow capacity below nine before uploading bytes', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
@@ -1310,17 +1157,17 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects a missing bypass LoRA before uploading bytes', async () => {
+  it('rejects a missing Pika LoRA before uploading bytes', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('LoraLoaderBypassModelOnly')
+    const incompatible = objectInfo('MiniMaxH3LoRACompatibilityLoaderT8Advanced')
     const required = (
-      incompatible.LoraLoaderBypassModelOnly as { input: { required: Record<string, unknown> } }
+      incompatible.MiniMaxH3LoRACompatibilityLoaderT8Advanced as { input: { required: Record<string, unknown> } }
     ).input.required
-    required.lora_name = [['another-lora.safetensors']]
+    required.lora_name = ['COMBO', { options: ['another-lora.safetensors'] }]
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/LoraLoaderBypassModelOnly',
+      path: '/object_info/MiniMaxH3LoRACompatibilityLoaderT8Advanced',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
@@ -1332,19 +1179,19 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects a missing learned latent upscaler model before uploading bytes', async () => {
+  it('rejects a missing Pika latent upscaler model before uploading bytes', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3LearnedLatentUpscaleT8Advanced')
+    const incompatible = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
     const required = (
-      incompatible.MiniMaxH3LearnedLatentUpscaleT8Advanced as {
+      incompatible.MiniMaxH3PikaTwoPassSamplerEXPT8 as {
         input: { required: Record<string, unknown> }
       }
     ).input.required
-    required.model_name = [['another-upscaler.safetensors']]
+    required.upscaler_model = ['COMBO', { options: ['another-upscaler.safetensors'] }]
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/MiniMaxH3LearnedLatentUpscaleT8Advanced',
+      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
@@ -1352,58 +1199,6 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
       message: expect.stringContaining(
         'COMFYUI_MODEL_MISSING:minimax_h3_latent_upscaler_3d_fp16.safetensors',
-      ),
-    })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
-    expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
-  })
-
-  it('rejects an incompatible learned-upscaler dimension port before uploading bytes', async () => {
-    vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
-    defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3LearnedLatentUpscaleT8Advanced')
-    const required = (
-      incompatible.MiniMaxH3LearnedLatentUpscaleT8Advanced as {
-        input: { required: Record<string, unknown> }
-      }
-    ).input.required
-    required.target_width = ['STRING']
-    server!.defineScenario({
-      method: 'GET',
-      path: '/object_info/MiniMaxH3LearnedLatentUpscaleT8Advanced',
-      mode: 'success',
-      submitResponse: { status: 200, body: incompatible },
-    })
-
-    await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'COMFYUI_NODE_INPUT_INCOMPATIBLE:MiniMaxH3LearnedLatentUpscaleT8Advanced:target_width:STRING',
-      ),
-    })
-    expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
-    expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
-  })
-
-  it('rejects a missing learned-upscaler mode before uploading bytes', async () => {
-    vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
-    defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3LearnedLatentUpscaleT8Advanced')
-    const required = (
-      incompatible.MiniMaxH3LearnedLatentUpscaleT8Advanced as {
-        input: { required: Record<string, unknown> }
-      }
-    ).input.required
-    required.size_mode = [['scale_by', 'target_dimensions']]
-    server!.defineScenario({
-      method: 'GET',
-      path: '/object_info/MiniMaxH3LearnedLatentUpscaleT8Advanced',
-      mode: 'success',
-      submitResponse: { status: 200, body: incompatible },
-    })
-
-    await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'COMFYUI_OPTION_MISSING:MiniMaxH3LearnedLatentUpscaleT8Advanced:size_mode:target_megapixels',
       ),
     })
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
@@ -1446,13 +1241,6 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
       field: 'length',
       maximum: 242,
       value: 243,
-    },
-    {
-      label: 'second-pass megapixels',
-      className: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-      field: 'target_megapixels',
-      maximum: 0.99,
-      value: 1,
     },
     {
       label: 'final delivery width',

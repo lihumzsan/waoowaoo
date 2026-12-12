@@ -7,43 +7,18 @@ import {
 const prompt = 'subject_definitions:\n<Subject 1> is represented by <Picture 1>.'
 
 describe('MiniMax H3 Ref T8 dual-stage profile', () => {
+  // T8 learned_upscale_geometry (preserve_source) uses decimal megapixels and
+  // minimizes aspect error before size error on the 32-pixel grid.
   it.each([
-    {
-      duration: 4,
-      aspectRatio: '16:9' as const,
-      first: { width: 1152, height: 640 },
-      secondMegapixels: 1,
-      final: { width: 1920, height: 1088 },
-    },
-    {
-      duration: 5,
-      aspectRatio: '9:16' as const,
-      first: { width: 640, height: 1152 },
-      secondMegapixels: 1,
-      final: { width: 1088, height: 1920 },
-    },
-    {
-      duration: 10,
-      aspectRatio: '21:9' as const,
-      first: { width: 1312, height: 576 },
-      secondMegapixels: 1,
-      final: { width: 2208, height: 960 },
-    },
-    {
-      duration: 15,
-      aspectRatio: '9:21' as const,
-      first: { width: 448, height: 1088 },
-      secondMegapixels: 0.67,
-      final: { width: 960, height: 2208 },
-    },
-  ])('injects the mandatory MP stages for $duration seconds at $aspectRatio', ({
-    duration,
-    aspectRatio,
-    first,
-    secondMegapixels,
-    final,
+    { aspectRatio: '16:9' as const, duration: 4, width: 1312, height: 736, frames: 107 },
+    { aspectRatio: '9:16' as const, duration: 5, width: 736, height: 1312, frames: 124 },
+    { aspectRatio: '21:9' as const, duration: 10, width: 1536, height: 672, frames: 243 },
+    { aspectRatio: '9:16' as const, duration: 15, width: 608, height: 1088, frames: 362 },
+    { aspectRatio: '9:21' as const, duration: 15, width: 512, height: 1248, frames: 362 },
+  ])('preserves T8 geometry and the joint timeline at $duration seconds, $aspectRatio', ({
+    aspectRatio, duration, width, height, frames,
   }) => {
-    const built = buildH3PromptGraph({
+    const { graph, profile } = buildH3PromptGraph({
       mode: 'reference',
       prompt,
       referenceImageFilenames: ['waoowaoo/prompt/reference-image-00.png'],
@@ -52,23 +27,9 @@ describe('MiniMax H3 Ref T8 dual-stage profile', () => {
       aspectRatio,
       seed: 7,
     })
-    const [coarseId, refineId] = built.profile.conditioningNodeIds
-    const frameCount = duration === 4 ? 107 : duration === 5 ? 124 : duration === 10 ? 243 : 362
-    expect(built.graph[coarseId]?.inputs).toMatchObject({
-      prompt: [built.profile.promptNodeId, 0],
-      width: first.width,
-      height: first.height,
-      length: frameCount,
-    })
-    expect(built.graph[refineId]?.inputs).toMatchObject({
-      prompt: [built.profile.promptNodeId, 0],
-      width: [built.profile.learnedUpscaleNodeId, 1],
-      height: [built.profile.learnedUpscaleNodeId, 2],
-      length: frameCount,
-    })
-    expect(built.graph[built.profile.learnedUpscaleNodeId]?.inputs.target_megapixels).toBe(secondMegapixels)
-    expect(built.graph[built.profile.finalUpscaleNodeId]?.inputs).toMatchObject(final)
-    expect(built.graph[built.profile.noiseNodeId]?.inputs.noise_seed).toBe(7)
+    const [low, high] = profile.conditioningNodeIds
+    expect(graph[low]?.inputs.length).toBe(frames)
+    expect(graph[high]?.inputs).toMatchObject({ width, height, length: frames })
   })
 
   it('binds ordered image and audio loaders to both conditioning passes without mutating the template', () => {

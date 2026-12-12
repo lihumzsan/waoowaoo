@@ -4,6 +4,7 @@ import { H3_CONTINUATION_GUIDE_FRAMES } from '@/lib/video-generation/h3-timeline
 import {
   H3_ASPECT_RATIOS,
   resolveH3ReferenceDimensions,
+  resolveH3ReferenceRefineDimensions,
   resolveH3ReferenceRuntimePlan,
   type H3AspectRatio,
 } from '@/lib/video-generation/h3-reference-runtime-plan'
@@ -90,24 +91,26 @@ type H3RuntimeProfileBase = {
   readonly workflow: ComfyUiPromptGraph
   readonly promptNodeId: string
   readonly h3NodeId: string
-  readonly noiseNodeId: string
-  readonly firstUpscaleNodeId: string
   readonly finalUpscaleNodeId: string
   readonly outputNodeId: string
+}
+
+type H3FrameSamplingNodes = {
+  readonly noiseNodeId: string
+  readonly firstUpscaleNodeId: string
 }
 
 export type H3ReferenceDualStageRuntimeProfile = H3RuntimeProfileBase & {
   readonly id: typeof H3_REFERENCE_DUAL_STAGE_PROFILE_ID
   readonly conditioningNodeIds: readonly [string, string]
-  readonly learnedUpscaleNodeId: string
+  readonly samplerNodeId: string
   readonly referenceImageNodeIds: readonly string[]
   readonly referenceAudioNodeIds: readonly string[]
   readonly audioVaeNodeId: string
   readonly audioDecodeNodeId: string
-  readonly audioSamplerNodeId: string
 }
 
-export type H3FrameDualStageRuntimeProfile = H3RuntimeProfileBase & {
+export type H3FrameDualStageRuntimeProfile = H3RuntimeProfileBase & H3FrameSamplingNodes & {
   readonly id: typeof H3_FRAME_DUAL_STAGE_PROFILE_ID
   readonly firstFrameImageNodeId: string
   readonly firstFrameResizeNodeId: string
@@ -115,7 +118,7 @@ export type H3FrameDualStageRuntimeProfile = H3RuntimeProfileBase & {
   readonly lastFrameResizeNodeId: string
 }
 
-export type H3ContinuationDualStageRuntimeProfile = H3RuntimeProfileBase & {
+export type H3ContinuationDualStageRuntimeProfile = H3RuntimeProfileBase & H3FrameSamplingNodes & {
   readonly id: typeof H3_CONTINUATION_DUAL_STAGE_PROFILE_ID
   readonly continuationImageNodeIds: readonly string[]
   readonly continuationBatchNodeIds: readonly string[]
@@ -131,16 +134,13 @@ export const H3_DUAL_STAGE_RUNTIME_PROFILE: H3ReferenceDualStageRuntimeProfile =
   id: H3_REFERENCE_DUAL_STAGE_PROFILE_ID,
   workflow: referenceT8DualStageWorkflow as ComfyUiPromptGraph,
   conditioningNodeIds: ['7', '14'],
-  learnedUpscaleNodeId: '13',
+  samplerNodeId: '8',
   referenceImageNodeIds: H3_REFERENCE_IMAGE_NODE_IDS,
   referenceAudioNodeIds: H3_REFERENCE_AUDIO_NODE_IDS,
   audioVaeNodeId: '2',
   audioDecodeNodeId: '20',
-  audioSamplerNodeId: '19',
   promptNodeId: '28',
   h3NodeId: '7',
-  noiseNodeId: '11',
-  firstUpscaleNodeId: '13',
   finalUpscaleNodeId: '55',
   outputNodeId: '168',
 }
@@ -287,7 +287,7 @@ function validateCommonInput(input: H3PromptGraphInput): void {
 }
 
 function applyCommonInputs(
-  profile: H3DualStageRuntimeProfile,
+  profile: H3FrameDualStageRuntimeProfile | H3ContinuationDualStageRuntimeProfile,
   graph: ComfyUiPromptGraph,
   input: H3PromptGraphCommonInput,
 ): void {
@@ -363,16 +363,14 @@ function buildReferencePromptGraph(
   const baseLoadNode = graph[profile.referenceImageNodeIds[0]!]
   const baseAudioNode = graph[profile.referenceAudioNodeIds[0]!]
   const promptNode = graph[profile.promptNodeId]
-  const noiseNode = graph[profile.noiseNodeId]
-  const learnedUpscaleNode = graph[profile.learnedUpscaleNodeId]
+  const samplerNode = graph[profile.samplerNodeId]
   const finalUpscaleNode = graph[profile.finalUpscaleNodeId]
   const conditioningNodes = profile.conditioningNodeIds.map((nodeId) => graph[nodeId])
   if (
     !baseLoadNode
     || !baseAudioNode
     || !promptNode
-    || !noiseNode
-    || !learnedUpscaleNode
+    || !samplerNode
     || !finalUpscaleNode
     || conditioningNodes.some((node) => !node)
   ) {
@@ -383,8 +381,8 @@ function buildReferencePromptGraph(
     aspectRatio: input.aspectRatio,
     megapixels: runtimePlan.firstPassMegapixels,
   })
-  const secondDimensions = resolveH3ReferenceDimensions({
-    aspectRatio: input.aspectRatio,
+  const secondDimensions = resolveH3ReferenceRefineDimensions({
+    source: firstDimensions,
     megapixels: runtimePlan.secondPassMegapixels,
   })
   const finalDimensions = resolveH3ReferenceDimensions({
@@ -428,13 +426,12 @@ function buildReferencePromptGraph(
   coarseNode.inputs.width = firstDimensions.width
   coarseNode.inputs.height = firstDimensions.height
   coarseNode.inputs.length = runtimePlan.frameCount
+  refineNode.inputs.width = secondDimensions.width
+  refineNode.inputs.height = secondDimensions.height
   refineNode.inputs.length = runtimePlan.frameCount
-  learnedUpscaleNode.inputs.target_megapixels = runtimePlan.secondPassMegapixels
-  learnedUpscaleNode.inputs.target_width = secondDimensions.width
-  learnedUpscaleNode.inputs.target_height = secondDimensions.height
   finalUpscaleNode.inputs.width = finalDimensions.width
   finalUpscaleNode.inputs.height = finalDimensions.height
-  noiseNode.inputs.noise_seed = input.seed
+  samplerNode.inputs.seed = input.seed
   return { profile, graph }
 }
 

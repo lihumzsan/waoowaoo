@@ -47,17 +47,6 @@ describe('deriveComfyUiProfileRequirements', () => {
           strength_model: 0.9,
         },
       },
-      '5': {
-        class_type: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-        inputs: {
-          av_latent: ['4', 0],
-          model_name: 'minimax_h3_latent_upscaler_3d_fp16.safetensors',
-          size_mode: 'target_megapixels',
-          aspect_policy: 'preserve_source',
-          precision: 'fp16',
-          release_policy: 'offload_after',
-        },
-      },
     }
 
     expect(deriveComfyUiProfileRequirements({
@@ -67,7 +56,6 @@ describe('deriveComfyUiProfileRequirements', () => {
       nodeClasses: [
         'ImageResizeKJv2',
         'LoraLoaderBypassModelOnly',
-        'MiniMaxH3LearnedLatentUpscaleT8Advanced',
         'UNETLoader',
       ],
       options: [
@@ -80,31 +68,6 @@ describe('deriveComfyUiProfileRequirements', () => {
           classType: 'LoraLoaderBypassModelOnly',
           inputName: 'lora_name',
           value: 'h3\\bypass.safetensors',
-        },
-        {
-          classType: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-          inputName: 'aspect_policy',
-          value: 'preserve_source',
-        },
-        {
-          classType: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-          inputName: 'model_name',
-          value: 'minimax_h3_latent_upscaler_3d_fp16.safetensors',
-        },
-        {
-          classType: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-          inputName: 'precision',
-          value: 'fp16',
-        },
-        {
-          classType: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-          inputName: 'release_policy',
-          value: 'offload_after',
-        },
-        {
-          classType: 'MiniMaxH3LearnedLatentUpscaleT8Advanced',
-          inputName: 'size_mode',
-          value: 'target_megapixels',
         },
         {
           classType: 'UNETLoader',
