@@ -7,16 +7,14 @@ import {
 const prompt = 'subject_definitions:\n<Subject 1> is represented by <Picture 1>.'
 
 describe('MiniMax H3 Ref T8 dual-stage profile', () => {
-  // T8 learned_upscale_geometry (preserve_source) uses decimal megapixels and
-  // minimizes aspect error before size error on the 32-pixel grid.
   it.each([
-    { aspectRatio: '16:9' as const, duration: 4, width: 1312, height: 736, frames: 107 },
-    { aspectRatio: '9:16' as const, duration: 5, width: 736, height: 1312, frames: 124 },
-    { aspectRatio: '21:9' as const, duration: 10, width: 1536, height: 672, frames: 243 },
-    { aspectRatio: '9:16' as const, duration: 15, width: 608, height: 1088, frames: 362 },
-    { aspectRatio: '9:21' as const, duration: 15, width: 512, height: 1248, frames: 362 },
-  ])('preserves T8 geometry and the joint timeline at $duration seconds, $aspectRatio', ({
-    aspectRatio, duration, width, height, frames,
+    { aspectRatio: '16:9' as const, duration: 4, frames: 107 },
+    { aspectRatio: '9:16' as const, duration: 5, frames: 124 },
+    { aspectRatio: '21:9' as const, duration: 10, frames: 243 },
+    { aspectRatio: '9:16' as const, duration: 15, frames: 362 },
+    { aspectRatio: '9:21' as const, duration: 15, frames: 362 },
+  ])('uses the learned upscaler dimensions and the joint timeline at $duration seconds, $aspectRatio', ({
+    aspectRatio, duration, frames,
   }) => {
     const { graph, profile } = buildH3PromptGraph({
       mode: 'reference',
@@ -29,7 +27,11 @@ describe('MiniMax H3 Ref T8 dual-stage profile', () => {
     })
     const [low, high] = profile.conditioningNodeIds
     expect(graph[low]?.inputs.length).toBe(frames)
-    expect(graph[high]?.inputs).toMatchObject({ width, height, length: frames })
+    expect(graph[high]?.inputs).toMatchObject({
+      width: [profile.learnedUpscaleNodeId, 1],
+      height: [profile.learnedUpscaleNodeId, 2],
+      length: frames,
+    })
   })
 
   it('binds ordered image and audio loaders to both conditioning passes without mutating the template', () => {

@@ -10,7 +10,14 @@ const REQUIRED_OPTION_INPUT_NAMES_BY_CLASS = {
   LoraLoaderModelOnly: ['lora_name'],
   LoraLoaderBypassModelOnly: ['lora_name'],
   MiniMaxH3LoRACompatibilityLoaderT8Advanced: ['lora_name'],
-  MiniMaxH3PikaTwoPassSamplerEXPT8: ['upscaler_model', 'precision'],
+  MiniMaxH3SemanticBridgeConfigT8: ['model_name'],
+  MiniMaxH3LatentUpscale2DT8: [
+    'model_name',
+    'size_mode',
+    'aspect_policy',
+    'precision',
+    'release_policy',
+  ],
   ImageResizeKJv2: ['upscale_method'],
   ModelAttentionBackend: ['attention'],
 } as const satisfies Readonly<Record<string, readonly string[]>>

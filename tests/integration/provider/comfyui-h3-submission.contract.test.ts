@@ -196,7 +196,7 @@ function objectInfo(className: string): Record<string, unknown> {
   if (className === 'UNETLoader') {
     required.unet_name = [[
       'h3\\minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors',
-      'h3\\minimax_h3_ref2va_pruned_int8_convrot.safetensors',
+      'h3\\dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_turbo_int8_row-wise_convrot_runtime_mixed.safetensors',
       'h3\\minimax_h3_fl2va_int8_convrot.safetensors',
       'h3\\minimax_h3_fl2va_pruned_int8_convrot.safetensors',
     ]]
@@ -226,7 +226,9 @@ function objectInfo(className: string): Record<string, unknown> {
   }
   if (className === 'MiniMaxH3LoRACompatibilityLoaderT8Advanced') {
     required.model = ['MODEL']
-    required.lora_name = ['COMBO', { options: ['h3\\pika_h3_flex_ref2va_v1_bf16.safetensors'] }]
+    required.lora_name = ['COMBO', { options: [
+      'h3\\H3-Licon-VBVR-I2V.safetensors',
+    ] }]
     required.strength_model = ['FLOAT']
     optional.file_alpha_policy = ['COMBO', { options: ['legacy_tensor_only'] }]
     optional.prefix_policy = ['COMBO', { options: ['legacy'] }]
@@ -239,6 +241,22 @@ function objectInfo(className: string): Record<string, unknown> {
       'h3\\minimax_h3_audio_vae_fp32.safetensors',
     ]]
     output = ['VAE']
+  }
+  if (className === 'MiniMaxH3LatentUpscale2DT8') {
+    required.av_latent = ['LATENT']
+    required.model_name = ['COMBO', { options: ['minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors'] }]
+    required.sharpness = ['INT', { min: 1, max: 6 }]
+    required.size_mode = ['COMBO', { options: ['target_megapixels'] }]
+    required.scale_by = ['FLOAT', { min: 0.01, step: 0.01 }]
+    required.target_megapixels = ['FLOAT', { min: 0.01, step: 0.01 }]
+    required.target_width = ['INT', { min: 32, step: 32 }]
+    required.target_height = ['INT', { min: 32, step: 32 }]
+    required.aspect_policy = ['COMBO', { options: ['preserve_source'] }]
+    required.max_anisotropy = ['FLOAT', { min: 1 }]
+    required.precision = ['COMBO', { options: ['fp16'] }]
+    required.chunk_frames = ['INT', { min: 0 }]
+    required.release_policy = ['COMBO', { options: ['offload_after'] }]
+    output = ['LATENT', 'INT', 'INT', 'STRING']
   }
   if (className === 'MiniMaxH3AVDecodeT8') {
     required.av_latent = ['LATENT']
@@ -261,7 +279,7 @@ function objectInfo(className: string): Record<string, unknown> {
   }
   if (className === 'ModelAttentionBackend') {
     required.model = ['MODEL']
-    required.attention = [['comfy kitchen attention', 'pytorch attention']]
+    required.attention = ['COMBO', { options: ['pytorch attention', 'comfy kitchen attention'] }]
     output = ['MODEL']
   }
   if (className === 'LoadImage') {
@@ -334,7 +352,25 @@ function objectInfo(className: string): Record<string, unknown> {
       },
     ]
     optional.allow_above_reference_area = ['BOOLEAN']
+    optional.semantic_bridge = ['T8_SEMANTIC_BRIDGE']
     output = ['CONDITIONING', 'LATENT', 'AUDIO', 'STRING', 'STRING', 'STRING']
+  }
+  if (className === 'MiniMaxH3DualClockSamplerT8') {
+    required.model = ['MODEL']
+    required.av_latent = ['LATENT']
+    required.steps = ['INT', { min: 1, max: 1000 }]
+    required.shift_video = ['FLOAT', { min: 0.01, max: 100, step: 0.01 }]
+    required.shift_audio = ['FLOAT', { min: 0.01, max: 100, step: 0.01 }]
+    optional.sampler_name = ['COMBO', { options: ['dual_clock_euler'] }]
+    optional.scheduler = ['COMBO', { options: ['native_flow'] }]
+    output = ['MODEL', 'SAMPLER', 'SIGMAS']
+  }
+  if (className === 'MiniMaxH3LearnedTwoPassParityPlanT8Advanced') {
+    required.model = ['MODEL']
+    required.base_steps = ['INT', { min: 2, max: 1000 }]
+    required.coarse_steps = ['INT', { min: 1, max: 999 }]
+    required.refine_steps = ['INT', { min: 3, max: 5 }]
+    output = ['SIGMAS', 'SIGMAS', 'STRING']
   }
   if (className === 'BasicGuider') {
     required.model = ['MODEL']
@@ -342,7 +378,7 @@ function objectInfo(className: string): Record<string, unknown> {
     output = ['GUIDER']
   }
   if (className === 'RandomNoise') {
-    required.noise_seed = ['INT', { min: 0, max: 281_474_976_710_655 }]
+    required.noise_seed = ['INT', { min: 0 }]
     output = ['NOISE']
   }
   if (className === 'SamplerCustomAdvanced') {
@@ -353,28 +389,69 @@ function objectInfo(className: string): Record<string, unknown> {
     required.latent_image = ['LATENT']
     output = ['LATENT', 'LATENT']
   }
-  if (className === 'MiniMaxH3PikaTwoPassSamplerEXPT8') {
-    required.model = ['MODEL']
-    required.positive_low = ['CONDITIONING']
-    required.av_latent_low = ['LATENT']
-    required.positive_high = ['CONDITIONING']
-    required.av_latent_high = ['LATENT']
-    required.upscaler_model = ['COMBO', { options: ['minimax_h3_latent_upscaler_3d_fp16.safetensors'] }]
-    required.seed = ['INT', { min: 0 }]
-    required.low_evaluations = ['INT', { min: 1, max: 5 }]
-    required.precision = ['COMBO', { options: ['fp16'] }]
-    output = ['LATENT', 'LATENT', 'STRING']
+  if (className === 'MiniMaxH3TwoPassLatentReconcileT8Advanced') {
+    required.learned_latent = ['LATENT']
+    required.highres_template = ['LATENT']
+    required.positive = ['CONDITIONING']
+    required.audio_policy = ['COMBO', { options: ['auto'] }]
+    optional.second_pass_audio_source = ['COMBO', { options: ['legacy_policy'] }]
+    optional.second_pass_audio_strength = ['FLOAT', { min: 0, max: 1, step: 0.01 }]
+    output = ['LATENT', 'CONDITIONING', 'STRING']
   }
-  if (className === 'MiniMaxH3LowVRAMAttentionT8Advanced') {
+  if (className === 'MiniMaxH3TwoPassDetailMixerT8Advanced') {
     required.model = ['MODEL']
-    required.head_chunks = ['INT', { min: 1, max: 56 }]
-    output = ['MODEL', 'STRING']
+    required.av_latent = ['LATENT']
+    required.refine_sigmas = ['SIGMAS']
+    required.shift_video = ['FLOAT', { min: 0.01, max: 100, step: 0.01 }]
+    required.shift_audio = ['FLOAT', { min: 0.01, max: 100, step: 0.01 }]
+    required.enable_tail = ['BOOLEAN']
+    required.extra_tail_steps = ['INT', { min: 0, max: 8 }]
+    required.tail_spacing = ['COMBO', { options: ['video_sigma_linear'] }]
+    required.enable_model_time_bias = ['BOOLEAN']
+    required.bias = ['FLOAT', { min: -0.5, max: 0, step: 0.005 }]
+    required.bias_start_progress = ['FLOAT', { min: 0, max: 0.99, step: 0.01 }]
+    required.bias_end_progress = ['FLOAT', { min: 0.01, max: 1, step: 0.01 }]
+    required.bias_domain = ['COMBO', { options: ['video_sigma'] }]
+    required.enable_stg = ['BOOLEAN']
+    required.stg_scale = ['FLOAT', { min: 0, max: 5, step: 0.05 }]
+    required.stg_double_blocks = ['STRING']
+    required.stg_start_progress = ['FLOAT', { min: 0, max: 0.99, step: 0.01 }]
+    required.stg_end_progress = ['FLOAT', { min: 0.01, max: 1, step: 0.01 }]
+    required.enable_restart = ['BOOLEAN']
+    required.restart_video_sigma = ['FLOAT', { min: 0, max: 0.5, step: 0.005 }]
+    required.restart_steps = ['INT', { min: 0, max: 8 }]
+    required.restart_seed = ['INT', { min: 0 }]
+    output = ['MODEL', 'SAMPLER', 'SIGMAS', 'INT', 'INT', 'STRING']
   }
-  if (className === 'MiniMaxH3ChunkFeedForwardT8Advanced') {
+  if (className === 'SolAttnMiniMax') {
     required.model = ['MODEL']
-    required.chunks = ['INT', { min: 1, max: 64 }]
-    required.seq_threshold = ['INT', { min: 256, max: 262144, step: 256 }]
-    output = ['MODEL', 'STRING']
+    required.tau = ['FLOAT', { min: 0, max: 4, step: 0.05 }]
+    required.start_percent = ['FLOAT', { min: 0, max: 1, step: 0.01 }]
+    required.end_percent = ['FLOAT', { min: 0, max: 1, step: 0.01 }]
+    required.min_tokens = ['INT', { min: 0, max: 1048576, step: 512 }]
+    required.sink_conditioning = ['COMBO', { options: ['exact_kv_and_rows'] }]
+    required.morton = ['BOOLEAN']
+    required.morton_curve = ['COMBO', { options: ['2d_frame'] }]
+    required.centroid_tail = ['BOOLEAN']
+    required.routed_cap_percent = ['INT', { min: 0, max: 100, step: 5 }]
+    required.reuse_qkv_memory = ['BOOLEAN']
+    required.verbose = ['BOOLEAN']
+    required.dense_blocks = ['STRING']
+    output = ['MODEL']
+  }
+  if (className === 'MiniMaxH3MemoryEfficientSageAttentionPatch') {
+    required.model = ['MODEL']
+    output = ['MODEL']
+  }
+  if (className === 'MiniMaxH3SemanticBridgeConfigT8') {
+    required.model_name = ['COMBO', { options: ['t8_compat/MiniMaxH3_SemanticBridge_v1_T8_Compat.safetensors'] }]
+    required.enabled = ['BOOLEAN']
+    required.alpha = ['FLOAT', { min: 0, max: 1, step: 0.01 }]
+    required.magnitude_match = ['COMBO', { options: ['per_token'] }]
+    required.token_scope = ['COMBO', { options: ['all_tokens'] }]
+    required.device = ['COMBO', { options: ['auto'] }]
+    required.chunk_tokens = ['INT', { min: 0, max: 65536 }]
+    output = ['T8_SEMANTIC_BRIDGE', 'STRING']
   }
   if (className === 'CR Prompt Text') {
     required.prompt = ['STRING']
@@ -648,14 +725,14 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
   it('revalidates every request graph value when the runtime schema cache is warm', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const constrained = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
+    const constrained = objectInfo('RandomNoise')
     const required = (
-      constrained.MiniMaxH3PikaTwoPassSamplerEXPT8 as { input: { required: Record<string, unknown[]> } }
+      constrained.RandomNoise as { input: { required: Record<string, unknown[]> } }
     ).input.required
-    required.seed = ['INT', { min: 0, max: 240_000_000_000_000 }]
+    required.noise_seed = ['INT', { min: 0, max: 240_000_000_000_000 }]
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
+      path: '/object_info/RandomNoise',
       mode: 'success',
       submitResponse: { status: 200, body: constrained },
     })
@@ -673,10 +750,10 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
       logicalInvocationIdentity: 'test:h3:cache-b',
     })).rejects.toMatchObject({
       message: expect.stringContaining(
-        'COMFYUI_NODE_INPUT_VALUE_INCOMPATIBLE:MiniMaxH3PikaTwoPassSamplerEXPT8:seed:258769570543282',
+        'COMFYUI_NODE_INPUT_VALUE_INCOMPATIBLE:RandomNoise:noise_seed:258769570543282',
       ),
     })
-    expect(server!.getRequests('GET', '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8')).toHaveLength(1)
+    expect(server!.getRequests('GET', '/object_info/RandomNoise')).toHaveLength(1)
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(1)
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(1)
   })
@@ -719,9 +796,9 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
 
     const seeds = server!.getRequests('POST', '/prompt').map((request) => {
       const body = JSON.parse(request.bodyText) as {
-        prompt: Record<string, { inputs: { seed?: unknown } }>
+        prompt: Record<string, { inputs: { noise_seed?: unknown } }>
       }
-      return body.prompt[H3_DUAL_STAGE_RUNTIME_PROFILE.samplerNodeId]?.inputs.seed
+      return body.prompt[H3_DUAL_STAGE_RUNTIME_PROFILE.noiseNodeId]?.inputs.noise_seed
     })
     expect(seeds).toEqual([150520457746125, 150520457746125])
   })
@@ -957,17 +1034,17 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects an incompatible Pika sampler conditioning input before uploading reference images', async () => {
+  it('rejects an incompatible guider conditioning input before uploading reference images', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
+    const incompatible = objectInfo('BasicGuider')
     const required = (
-      incompatible.MiniMaxH3PikaTwoPassSamplerEXPT8 as { input: { required: Record<string, unknown> } }
+      incompatible.BasicGuider as { input: { required: Record<string, unknown> } }
     ).input.required
-    required.positive_low = ['MASK']
+    required.conditioning = ['MASK']
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
+      path: '/object_info/BasicGuider',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
@@ -981,21 +1058,21 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects an incompatible Pika sampler output before uploading reference images', async () => {
+  it('rejects an incompatible refinement sampler output before uploading reference images', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
-    ;(incompatible.MiniMaxH3PikaTwoPassSamplerEXPT8 as { output: string[] }).output = ['IMAGE', 'LATENT', 'STRING']
+    const incompatible = objectInfo('SamplerCustomAdvanced')
+    ;(incompatible.SamplerCustomAdvanced as { output: string[] }).output = ['IMAGE', 'LATENT']
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
+      path: '/object_info/SamplerCustomAdvanced',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
 
     await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
       message: expect.stringContaining(
-        'COMFYUI_NODE_OUTPUT_INCOMPATIBLE:MiniMaxH3PikaTwoPassSamplerEXPT8:0:LATENT',
+        'COMFYUI_NODE_OUTPUT_INCOMPATIBLE:SamplerCustomAdvanced:0:LATENT',
       ),
     })
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
@@ -1157,14 +1234,16 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects a missing Pika LoRA before uploading bytes', async () => {
+  it('rejects a missing VBVR LoRA before uploading bytes', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
     const incompatible = objectInfo('MiniMaxH3LoRACompatibilityLoaderT8Advanced')
     const required = (
       incompatible.MiniMaxH3LoRACompatibilityLoaderT8Advanced as { input: { required: Record<string, unknown> } }
     ).input.required
-    required.lora_name = ['COMBO', { options: ['another-lora.safetensors'] }]
+    required.lora_name = ['COMBO', { options: [
+      'h3\\H3-Licon-VBVR-I2V-V2.safetensors',
+    ] }]
     server!.defineScenario({
       method: 'GET',
       path: '/object_info/MiniMaxH3LoRACompatibilityLoaderT8Advanced',
@@ -1173,32 +1252,32 @@ describe('provider contract - ComfyUI H3 preparation and submission disposition'
     })
 
     await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
-      message: expect.stringContaining('COMFYUI_MODEL_MISSING:h3\\'),
+      message: expect.stringContaining('COMFYUI_MODEL_MISSING:h3\\H3-Licon-VBVR-I2V.safetensors'),
     })
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)
     expect(server!.getRequests('POST', '/prompt')).toHaveLength(0)
   })
 
-  it('rejects a missing Pika latent upscaler model before uploading bytes', async () => {
+  it('rejects a missing learned latent upscaler model before uploading bytes', async () => {
     vi.stubEnv('COMFYUI_H3_DUAL_STAGE_BASE_URL', server!.baseUrl)
     defineValidPreflight(server!)
-    const incompatible = objectInfo('MiniMaxH3PikaTwoPassSamplerEXPT8')
+    const incompatible = objectInfo('MiniMaxH3LatentUpscale2DT8')
     const required = (
-      incompatible.MiniMaxH3PikaTwoPassSamplerEXPT8 as {
+      incompatible.MiniMaxH3LatentUpscale2DT8 as {
         input: { required: Record<string, unknown> }
       }
     ).input.required
-    required.upscaler_model = ['COMBO', { options: ['another-upscaler.safetensors'] }]
+    required.model_name = ['COMBO', { options: ['another-upscaler.safetensors'] }]
     server!.defineScenario({
       method: 'GET',
-      path: '/object_info/MiniMaxH3PikaTwoPassSamplerEXPT8',
+      path: '/object_info/MiniMaxH3LatentUpscale2DT8',
       mode: 'success',
       submitResponse: { status: 200, body: incompatible },
     })
 
     await expect(executeComfyUiH3VideoGeneration(videoInput)).rejects.toMatchObject({
       message: expect.stringContaining(
-        'COMFYUI_MODEL_MISSING:minimax_h3_latent_upscaler_3d_fp16.safetensors',
+        'COMFYUI_MODEL_MISSING:minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors',
       ),
     })
     expect(server!.getRequests('POST', '/upload/image')).toHaveLength(0)

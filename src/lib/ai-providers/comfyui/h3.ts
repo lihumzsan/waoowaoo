@@ -119,7 +119,8 @@ function missingOptionError(option: ComfyUiProfileRequirementOption): Error {
     'LoraLoaderModelOnly:lora_name',
     'LoraLoaderBypassModelOnly:lora_name',
     'MiniMaxH3LoRACompatibilityLoaderT8Advanced:lora_name',
-    'MiniMaxH3PikaTwoPassSamplerEXPT8:upscaler_model',
+    'MiniMaxH3SemanticBridgeConfigT8:model_name',
+    'MiniMaxH3LatentUpscale2DT8:model_name',
   ]).has(`${option.classType}:${option.inputName}`)
   if (modelOption) {
     return new Error(`COMFYUI_MODEL_MISSING:${option.value}`)
@@ -240,6 +241,7 @@ function assertReferenceT8GraphContract(profile: H3DualStageRuntimeProfile): voi
   const audioNode = audioNodeId ? profile.workflow[audioNodeId] : undefined
   const audioVaeNode = profile.workflow[profile.audioVaeNodeId]
   const audioDecodeNode = profile.workflow[profile.audioDecodeNodeId]
+  const learnedUpscaleNode = profile.workflow[profile.learnedUpscaleNodeId]
   const sampler = profile.workflow[profile.samplerNodeId]
   const finalUpscaleNode = profile.workflow[profile.finalUpscaleNodeId]
   const outputNode = profile.workflow[profile.outputNodeId]
@@ -276,14 +278,16 @@ function assertReferenceT8GraphContract(profile: H3DualStageRuntimeProfile): voi
       throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:ref_audios')
     }
   }
-  const [low, high] = profile.conditioningNodeIds
+  const [coarse, refine] = conditioningNodes
   if (
-    conditioningNodes[0]?.inputs.length !== conditioningNodes[1]?.inputs.length
-    || sampler?.class_type !== 'MiniMaxH3PikaTwoPassSamplerEXPT8'
-    || !linked(sampler.inputs.positive_low, low, 0)
-    || !linked(sampler.inputs.av_latent_low, low, 1)
-    || !linked(sampler.inputs.positive_high, high, 0)
-    || !linked(sampler.inputs.av_latent_high, high, 1)
+    coarse?.inputs.length !== refine?.inputs.length
+    || learnedUpscaleNode?.class_type !== 'MiniMaxH3LatentUpscale2DT8'
+    || learnedUpscaleNode.inputs.size_mode !== 'target_megapixels'
+    || learnedUpscaleNode.inputs.aspect_policy !== 'preserve_source'
+    || !linked(refine?.inputs.width, profile.learnedUpscaleNodeId, 1)
+    || !linked(refine?.inputs.height, profile.learnedUpscaleNodeId, 2)
+    || sampler?.class_type !== 'SamplerCustomAdvanced'
+    || !linked(sampler.inputs.noise, profile.noiseNodeId, 0)
     || !linked(audioDecodeNode?.inputs.av_latent, profile.samplerNodeId, 0)
   ) {
     throw new Error('COMFYUI_H3_REFERENCE_T8_GRAPH_INCOMPATIBLE:two_pass')
