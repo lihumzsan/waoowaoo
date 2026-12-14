@@ -103,7 +103,7 @@
     "lru-cache": "^11.2.6",
     "lucide-react": "^0.575.0",
     "mammoth": "^1.11.0",
-    "next": "^15.5.21",
+    "next": "^15.5.29",
     "next-auth": "^4.24.15",
     "next-intl": "^4.7.0",
     "prisma": "^6.19.3",
@@ -111,7 +111,7 @@
     "react-dom": "^19.1.2",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "sharp": "^0.35.3",
+    "sharp": "^0.35.6",
     "tinyld": "1.3.4",
     "undici": "^7.29.0",
     "zod": "^4.4.3"
